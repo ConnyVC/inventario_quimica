@@ -30,7 +30,7 @@ class Reactivo extends Model {
 
   @Column({
     type: DataType.ENUM('g', 'kg', 'mL', 'L', 'unidad'),
-    allowNull: false,
+    allowNull: true,
     field: 'unidad_medida'
   })
   declare unidadMedida: string
@@ -46,7 +46,7 @@ class Reactivo extends Model {
   @ForeignKey(() => CategoriaPeligrosidad)
   @Column({
     type: DataType.TINYINT.UNSIGNED,
-    allowNull: false,
+    allowNull: true,
     field: 'id_categoria'
   })
   declare idCategoria: number
@@ -67,6 +67,14 @@ class Reactivo extends Model {
 
   @BelongsTo(() => CategoriaPeligrosidad)
   declare categoria: CategoriaPeligrosidad
+
+  @Column({
+    type: DataType.STRING(100),
+    allowNull: true,
+    defaultValue: 'Sin asignar',
+    field: 'ubicacion'
+  })
+  declare ubicacion: string | null
 }
 
 export default Reactivo

@@ -29,6 +29,9 @@ class Lote extends Model {
   @Column({ type: DataType.SMALLINT.UNSIGNED, allowNull: false, field: 'id_marca' })
   declare idMarca: number
 
+  @Column({ type: DataType.TINYINT, defaultValue: 1, field: 'estado' })
+  declare estado: number
+
   @BelongsTo(() => Reactivo)
   declare reactivo: Reactivo
 

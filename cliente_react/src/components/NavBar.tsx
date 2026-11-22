@@ -57,7 +57,7 @@ export default function NavBar() {
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} 
                 to="/"
               >
-                <i className="bi bi-speedometer2 me-1"></i> Dashboard
+                <i className="bi bi-house me-1"></i> Cat. General
               </NavLink>
             </li>
 
@@ -66,7 +66,7 @@ export default function NavBar() {
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} 
                 to="/catalogo"
               >
-                <i className="bi bi-flask me-1"></i> Catálogo
+                <i className="bi bi-flask me-1"></i> Cat. Maestro
               </NavLink>
             </li>
 

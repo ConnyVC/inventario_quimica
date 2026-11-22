@@ -1,73 +1,252 @@
 import { Request, Response } from "express"
+import { Op, fn, col, where } from "sequelize"
 import Reactivo from "../models/Reactivo"
 import Categoria from "../models/CategoriaPeligrosidad"
+import Lote from "../models/Lote"
 
-//Lista todos los reactivos
-export const getReactivos = async(request:Request,response:Response)=>{
-    //response.json('Listar reactivos')
-    //const reactivos = await Reactivo.findAll()
+const normalizarTexto = (valor: unknown): string =>
+  String(valor ?? "").trim().replace(/\s+/g, " ")
+
+// Lista todos los reactivos
+export const getReactivos = async (request: Request, response: Response) => {
+  try {
     const reactivos = await Reactivo.findAll({
-        order: [
-            ['idReactivo', 'ASC']
-        ]
+      order: [["idReactivo", "ASC"]],
     })
-    response.json({data: reactivos})
+    response.json({ data: reactivos })
+  } catch (error) {
+    console.error("Error al listar reactivos:", error)
+    response.status(500).json({ error: "Error interno al obtener los reactivos" })
+  }
 }
 
-//Lista cantidad de reactivos
-export const getReactivosConCantidad = async(request:Request,response:Response)=>{
-    response.json('Listar reactivos con cantidad')
+// Lista cantidad de reactivos
+export const getReactivosConCantidad = async (request: Request, response: Response) => {
+  try {
+    const total = await Reactivo.count()
+    response.json({ data: { total } })
+  } catch (error) {
+    console.error("Error al obtener cantidad de reactivos:", error)
+    response.status(500).json({ error: "Error interno al contar reactivos" })
+  }
 }
 
-//Lista info de un reactivo segun su id
-export const getReactivoById = async(request:Request,response:Response)=>{
-    const {id} = request.params
-    //response.json('Listar reactivo: ' + id)
-    const reactivo = await Reactivo.findByPk(id as unknown as number)
-    response.json({data: reactivo})
+// Lista info de un reactivo segun su id
+export const getReactivoById = async (request: Request, response: Response) => {
+  try {
+    const idReactivo = Number(request.params.id)
+    if (!idReactivo) {
+      return response.status(400).json({ error: "ID de reactivo inválido" })
+    }
+
+    const reactivo = await Reactivo.findByPk(idReactivo)
+    if (!reactivo) {
+      return response.status(404).json({ error: "Reactivo no encontrado" })
+    }
+
+    response.json({ data: reactivo })
+  } catch (error) {
+    console.error("Error al buscar reactivo por ID:", error)
+    response.status(500).json({ error: "Error interno al obtener el reactivo" })
+  }
 }
 
-//Lista los reactivos indicando la categoria a la que pertenecen
-export const getReactivosConCategoria = async(request:Request,response:Response)=>{
-    //response.json('Listar reactivos con categoria')
+// Lista los reactivos indicando la categoria a la que pertenecen
+export const getReactivosConCategoria = async (request: Request, response: Response) => {
+  try {
     const reactivos = await Reactivo.findAll({
-        include: [
-            {
-                model: Categoria,
-                attributes: ['idCategoria', 'nombreCategoria']
-            }
-        ],
-        order: [
-            ['nombreQuimico', 'ASC'],
-            ['idCategoria', 'DESC']
-        ]
+      include: [
+        {
+          model: Categoria,
+          attributes: ["idCategoria", "nombreCategoria"],
+        },
+      ],
+      order: [
+        ["nombreQuimico", "ASC"],
+        ["idCategoria", "DESC"],
+      ],
     })
-    response.json({data: reactivos})
+    response.json({ data: reactivos })
+  } catch (error) {
+    console.error("Error al listar reactivos con categoría:", error)
+    response.status(500).json({ error: "Error interno al obtener reactivos con categoría" })
+  }
 }
 
-//Crear un reactivo
-export const crearReactivo = async(request:Request,response:Response)=>{
-    //response.json('Crear nuevo reactivo')
-    console.log(request.body)
-    const reactivoNuevo = await Reactivo.create(request.body)
-    response.json({data: reactivoNuevo})
+// Crear un reactivo
+export const crearReactivo = async (request: Request, response: Response) => {
+  try {
+    const nombreQuimico = normalizarTexto(request.body.nombreQuimico)
+    const formulaQuimica = normalizarTexto(request.body.formulaQuimica)
+    const unidadMedida = normalizarTexto(request.body.unidadMedida)
+    const idCategoriaRaw = request.body.idCategoria
+    const idCategoria =
+      idCategoriaRaw === "" || idCategoriaRaw === undefined || idCategoriaRaw === null
+        ? null
+        : Number(idCategoriaRaw)
+
+    if (!nombreQuimico) {
+      return response.status(400).json({
+        success: false,
+        error: "El nombre del reactivo químico es obligatorio.",
+      })
+    }
+
+    // Validar duplicidad de nombre químico usando el nombre real de columna en BD
+    const duplicadoNombre = await Reactivo.findOne({
+      where: where(fn("LOWER", col("nombre_quimico")), nombreQuimico.toLowerCase()),
+    })
+    if (duplicadoNombre) {
+      return response.status(400).json({
+        success: false,
+        error: `Ya existe un reactivo registrado con el nombre "${nombreQuimico}".`,
+      })
+    }
+
+    // Validar duplicidad de fórmula química (si viene informada)
+    if (formulaQuimica) {
+      const duplicadoFormula = await Reactivo.findOne({
+        where: where(fn("LOWER", col("formula_quimica")), formulaQuimica.toLowerCase()),
+      })
+      if (duplicadoFormula) {
+        return response.status(400).json({
+          success: false,
+          error: `Ya existe un reactivo registrado con la fórmula "${formulaQuimica}".`,
+        })
+      }
+    }
+
+    const reactivoNuevo = await Reactivo.create({
+      ...request.body,
+      nombreQuimico,
+      formulaQuimica: formulaQuimica || null,
+      unidadMedida: unidadMedida || null,
+      idCategoria: idCategoria && !Number.isNaN(idCategoria) ? idCategoria : null,
+    })
+
+    response.status(201).json({ data: reactivoNuevo })
+  } catch (error) {
+    console.error("Error al crear reactivo:", error)
+    response.status(500).json({ success: false, error: "Error interno al crear reactivo" })
+  }
 }
 
-//Editar un reactivo
-export const editarReactivo = async(request:Request,response:Response)=>{
-    const {id} = request.params
-    //response.json('Editar reactivo: ' + id)
-    const reactivo = await Reactivo.findByPk(id as unknown as number)
-    await reactivo.update(request.body)
-    await reactivo.save()
-    response.json({data: reactivo})
+// Editar un reactivo
+export const editarReactivo = async (request: Request, response: Response) => {
+  try {
+    const idReactivo = Number(request.params.id)
+    if (!idReactivo) {
+      return response.status(400).json({ success: false, error: "ID de reactivo inválido" })
+    }
+
+    const reactivo = await Reactivo.findByPk(idReactivo)
+    if (!reactivo) {
+      return response.status(404).json({ success: false, error: "Reactivo no encontrado" })
+    }
+
+    const nombreQuimico =
+      request.body.nombreQuimico !== undefined
+        ? normalizarTexto(request.body.nombreQuimico)
+        : normalizarTexto(reactivo.get("nombreQuimico"))
+
+    const formulaQuimica =
+      request.body.formulaQuimica !== undefined
+        ? normalizarTexto(request.body.formulaQuimica)
+        : normalizarTexto(reactivo.get("formulaQuimica"))
+
+    const unidadMedida =
+      request.body.unidadMedida !== undefined
+        ? normalizarTexto(request.body.unidadMedida) || null
+        : reactivo.get("unidadMedida")
+
+    let idCategoria = reactivo.get("idCategoria")
+    if (request.body.idCategoria !== undefined) {
+      const raw = request.body.idCategoria
+      const parsed = raw === "" || raw === null ? null : Number(raw)
+      idCategoria = parsed && !Number.isNaN(parsed) ? parsed : null
+    }
+
+    if (!nombreQuimico) {
+      return response.status(400).json({
+        success: false,
+        error: "El nombre del reactivo químico no puede quedar vacío.",
+      })
+    }
+
+    // Validar duplicidad de nombre químico excluyendo el reactivo actual
+    const duplicadoNombre = await Reactivo.findOne({
+      where: {
+        id_reactivo: { [Op.ne]: idReactivo },
+        [Op.and]: where(fn("LOWER", col("nombre_quimico")), nombreQuimico.toLowerCase()),
+      },
+    })
+    if (duplicadoNombre) {
+      return response.status(400).json({
+        success: false,
+        error: `Ya existe otro reactivo con el nombre "${nombreQuimico}".`,
+      })
+    }
+
+    // Validar duplicidad de fórmula química excluyendo el reactivo actual
+    if (formulaQuimica) {
+      const duplicadoFormula = await Reactivo.findOne({
+        where: {
+          id_reactivo: { [Op.ne]: idReactivo },
+          [Op.and]: where(fn("LOWER", col("formula_quimica")), formulaQuimica.toLowerCase()),
+        },
+      })
+      if (duplicadoFormula) {
+        return response.status(400).json({
+          success: false,
+          error: `Ya existe otro reactivo con la fórmula "${formulaQuimica}".`,
+        })
+      }
+    }
+
+    await reactivo.update({
+      ...request.body,
+      nombreQuimico,
+      formulaQuimica: formulaQuimica || null,
+      unidadMedida,
+      idCategoria,
+    })
+
+    response.json({ data: reactivo })
+  } catch (error) {
+    console.error("Error al editar reactivo:", error)
+    response.status(500).json({ success: false, error: "Error interno al editar reactivo" })
+  }
 }
 
-//Borra un reactivo
-export const borrarReactivo = async(request:Request,response:Response)=>{
-    const {id} = request.params
-    //response.json('Borrar reactivo: ' + id)
-    const reactivo = await Reactivo.findByPk(id as unknown as number)
+// Borra un reactivo
+export const borrarReactivo = async (request: Request, response: Response) => {
+  try {
+    const idReactivo = Number(request.params.id)
+    if (!idReactivo) {
+      return response.status(400).json({ success: false, error: "ID de reactivo inválido" })
+    }
+
+    const reactivo = await Reactivo.findByPk(idReactivo)
+    if (!reactivo) {
+      return response.status(404).json({ success: false, error: "Reactivo no encontrado" })
+    }
+
+    // No permitir eliminar si tiene lotes asociados
+    const lotesAsociados = await Lote.count({
+      where: { idReactivo },
+    })
+
+    if (lotesAsociados > 0) {
+      return response.status(400).json({
+        success: false,
+        error: `No se puede eliminar el reactivo porque tiene ${lotesAsociados} lote(s) asociado(s).`,
+      })
+    }
+
     await reactivo.destroy()
-    response.json({data: 'Reactivo borrado'})
+    response.json({ data: "Reactivo borrado" })
+  } catch (error) {
+    console.error("Error al borrar reactivo:", error)
+    response.status(500).json({ success: false, error: "Error interno al borrar reactivo" })
+  }
 }

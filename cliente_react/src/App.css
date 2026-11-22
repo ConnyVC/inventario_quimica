@@ -1,0 +1,51 @@
+@media print {
+  /* Oculta navegación, barras superiores, filtros y elementos marcados con no-print */
+  nav,
+  header,
+  aside,
+  .navbar,
+  .no-print,
+  button,
+  .btn {
+    display: none !important;
+  }
+
+  /* Asegura que contenedores y tablas no queden cortados ni colapsados */
+  html,
+  body,
+  main,
+  .container-fluid,
+  .card,
+  .card-body,
+  .table-responsive {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #fff !important;
+  }
+
+  .zona-impresion {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .zona-impresion table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 11px !important;
+  }
+
+  .zona-impresion th,
+  .zona-impresion td {
+    border: 1px solid #dee2e6 !important;
+    padding: 6px 8px !important;
+    color: #000 !important;
+    white-space: normal !important;
+  }
+}

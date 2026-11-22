@@ -5,6 +5,7 @@ import 'bootstrap/dist/js/bootstrap.bundle.min.js'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import { router } from './router'
 import { RouterProvider } from 'react-router-dom'
+import './App.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

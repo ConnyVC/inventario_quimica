@@ -1,4 +1,5 @@
 import { jwtDecode } from 'jwt-decode';
+import { redirect } from 'react-router-dom';
 
 export interface UserTokenPayload {
   idUsuario: number;
@@ -17,4 +18,20 @@ export function getUsuarioAutenticado(): UserTokenPayload | null {
   } catch (error) {
     return null;
   }
+}
+
+// 🛡️ NUEVO: Loader para bloquear páginas que solo los Administradores pueden ver
+export function soloAdminLoader() {
+  const usuario = getUsuarioAutenticado();
+
+  if (!usuario) {
+    return redirect('/auth/login'); // Si no hay sesión, al login
+  }
+
+  if (usuario.idRol !== 1) {
+    alert('Acceso denegado. Zona exclusiva para administradores.');
+    return redirect('/'); // Si es docente, lo expulsa al home general
+  }
+
+  return null; // Pasa sin problemas si es admin
 }
