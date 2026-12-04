@@ -3,6 +3,7 @@ import { Op, fn, col, where } from "sequelize"
 import Reactivo from "../models/Reactivo"
 import Categoria from "../models/CategoriaPeligrosidad"
 import Lote from "../models/Lote"
+import { registrarHistorial } from "../utils/auditoria"
 
 const normalizarTexto = (valor: unknown): string =>
   String(valor ?? "").trim().replace(/\s+/g, " ")
@@ -124,6 +125,14 @@ export const crearReactivo = async (request: Request, response: Response) => {
       idCategoria: idCategoria && !Number.isNaN(idCategoria) ? idCategoria : null,
     })
 
+    await registrarHistorial({
+      req: request,
+      accion: "AGREGAR",
+      tabla: "tbl_reactivo",
+      registroId: Number(reactivoNuevo.get("idReactivo")),
+      descripcion: `Se creó el reactivo ${nombreQuimico}${formulaQuimica ? ` (${formulaQuimica})` : ""}`,
+    })
+
     response.status(201).json({ data: reactivoNuevo })
   } catch (error) {
     console.error("Error al crear reactivo:", error)
@@ -211,6 +220,14 @@ export const editarReactivo = async (request: Request, response: Response) => {
       idCategoria,
     })
 
+    await registrarHistorial({
+      req: request,
+      accion: "MODIFICAR",
+      tabla: "tbl_reactivo",
+      registroId: idReactivo,
+      descripcion: `Se modificó el reactivo ${nombreQuimico}${formulaQuimica ? ` (${formulaQuimica})` : ""}`,
+    })
+
     response.json({ data: reactivo })
   } catch (error) {
     console.error("Error al editar reactivo:", error)
@@ -243,7 +260,18 @@ export const borrarReactivo = async (request: Request, response: Response) => {
       })
     }
 
+    const nombrePrevio = normalizarTexto(reactivo.get("nombreQuimico"))
+
     await reactivo.destroy()
+
+    await registrarHistorial({
+      req: request,
+      accion: "ELIMINAR",
+      tabla: "tbl_reactivo",
+      registroId: idReactivo,
+      descripcion: `Se eliminó el reactivo ${nombrePrevio || `ID ${idReactivo}`}`,
+    })
+
     response.json({ data: "Reactivo borrado" })
   } catch (error) {
     console.error("Error al borrar reactivo:", error)

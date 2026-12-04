@@ -18,7 +18,10 @@ export async function action({ params }: ActionFunctionArgs) {
     const respuesta = await reactivoBorrar(Number(params.id))
     if (!respuesta.success) {
       console.error(respuesta.error)
-      return { error: respuesta.error }
+      const msg = encodeURIComponent(
+        respuesta.error || 'No se pudo eliminar el reactivo.'
+      )
+      return redirect(`/catalogo?errorEliminar=${msg}`)
     }
   }
   return redirect('/catalogo')
@@ -82,8 +85,6 @@ export default function ReactivoFilaCatMaestro({
                 onSubmit={(e) => {
                   if (!confirm('¿Deseas eliminar este reactivo del catálogo maestro?')) {
                     e.preventDefault()
-                  } else {
-                    setTimeout(() => window.location.reload(), 300)
                   }
                 }}
               >

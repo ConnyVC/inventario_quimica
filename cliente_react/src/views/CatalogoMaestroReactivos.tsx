@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useLoaderData, Link, useNavigate } from 'react-router-dom';
+import { useLoaderData, Link, useNavigate, useActionData, useSearchParams } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
 import { getReactivos } from '../services/ReactivoService';
 import axiosInstance from '../services/axiosInstance';
@@ -136,6 +136,11 @@ export default function CatalogoReactivos() {
     })
   }, [reactivosFiltrados, ordenNombre])
 
+  const actionData = useActionData() as { ok?: boolean; error?: string } | undefined;
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const errorEliminar = searchParams.get('errorEliminar');
+
   return (
     <div className="container-fluid px-4 py-4">
       {/* Encabezado */}
@@ -166,6 +171,27 @@ export default function CatalogoReactivos() {
           )}
         </div>
       </div>
+
+      {actionData?.error && (
+        <div className="alert alert-danger alert-dismissible fade show no-print" role="alert">
+          {actionData.error}
+        </div>
+      )}
+
+      {errorEliminar && (
+        <div className="alert alert-danger alert-dismissible fade show no-print" role="alert">
+          <span>⚠️ {errorEliminar}</span>
+          <button
+            type="button"
+            className="btn-close"
+            aria-label="Cerrar"
+            onClick={() => {
+              searchParams.delete('errorEliminar');
+              setSearchParams(searchParams, { replace: true });
+            }}
+          />
+        </div>
+      )}
 
       {/* Barra de Filtros */}
       <div className="card card-body shadow-sm border-0 mb-4 bg-light no-print">

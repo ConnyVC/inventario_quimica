@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Op, fn, col, where } from 'sequelize';
 import Asignatura from '../models/Asignatura';
 import Consumo from '../models/Consumo';
+import { registrarHistorial } from '../utils/auditoria';
 
 const normalizarCodigo = (valor: unknown): string =>
   String(valor ?? '').trim().toUpperCase();
@@ -39,7 +40,7 @@ export const crearAsignatura = async (req: Request, res: Response) => {
     }
 
     const duplicadoCodigo = await Asignatura.findOne({
-      where: where(fn('LOWER', col('codigoAsignatura')), codigo.toLowerCase()),
+      where: where(fn('LOWER', col('codigo_asignatura')), codigo.toLowerCase()),
     });
 
     if (duplicadoCodigo) {
@@ -50,7 +51,7 @@ export const crearAsignatura = async (req: Request, res: Response) => {
     }
 
     const duplicadoNombre = await Asignatura.findOne({
-      where: where(fn('LOWER', col('nombreAsignatura')), nombre.toLowerCase()),
+      where: where(fn('LOWER', col('nombre_asignatura')), nombre.toLowerCase()),
     });
 
     if (duplicadoNombre) {
@@ -66,10 +67,21 @@ export const crearAsignatura = async (req: Request, res: Response) => {
       estado: 1,
     });
 
+    await registrarHistorial({
+      req,
+      accion: 'AGREGAR',
+      tabla: 'tbl_asignatura',
+      registroId: Number(nueva.get('idAsignatura')),
+      descripcion: `Se creó la asignatura ${codigo} - ${nombre}`,
+    });
+
     return res.status(201).json({ success: true, data: nueva });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error al crear asignatura:', error);
-    return res.status(500).json({ message: 'Error al crear la asignatura.' });
+    return res.status(500).json({
+      message: 'Error al crear la asignatura.',
+      detalle: error?.original?.sqlMessage || error?.message,
+    });
   }
 };
 
@@ -98,8 +110,8 @@ export const editarAsignatura = async (req: Request, res: Response) => {
 
     const duplicadoCodigo = await Asignatura.findOne({
       where: {
-        idAsignatura: { [Op.ne]: id },
-        [Op.and]: where(fn('LOWER', col('codigoAsignatura')), codigo.toLowerCase()),
+        id_asignatura: { [Op.ne]: id },
+        [Op.and]: where(fn('LOWER', col('codigo_asignatura')), codigo.toLowerCase()),
       },
     });
 
@@ -112,8 +124,8 @@ export const editarAsignatura = async (req: Request, res: Response) => {
 
     const duplicadoNombre = await Asignatura.findOne({
       where: {
-        idAsignatura: { [Op.ne]: id },
-        [Op.and]: where(fn('LOWER', col('nombreAsignatura')), nombre.toLowerCase()),
+        id_asignatura: { [Op.ne]: id },
+        [Op.and]: where(fn('LOWER', col('nombre_asignatura')), nombre.toLowerCase()),
       },
     });
 
@@ -130,10 +142,21 @@ export const editarAsignatura = async (req: Request, res: Response) => {
       ...(req.body.estado !== undefined ? { estado: Number(req.body.estado) === 1 ? 1 : 0 } : {}),
     });
 
+    await registrarHistorial({
+      req,
+      accion: 'MODIFICAR',
+      tabla: 'tbl_asignatura',
+      registroId: id,
+      descripcion: `Se modificó la asignatura ${codigo} - ${nombre}`,
+    });
+
     return res.json({ success: true, data: asignatura });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error al editar asignatura:', error);
-    return res.status(500).json({ message: 'Error al actualizar la asignatura.' });
+    return res.status(500).json({
+      message: 'Error al actualizar la asignatura.',
+      detalle: error?.original?.sqlMessage || error?.message,
+    });
   }
 };
 
@@ -157,7 +180,19 @@ export const eliminarAsignatura = async (req: Request, res: Response) => {
       });
     }
 
+    const codigoPrevio = String(asignatura.get('codigoAsignatura') ?? '').trim();
+    const nombrePrevio = String(asignatura.get('nombreAsignatura') ?? '').trim();
+
     await asignatura.destroy();
+
+    await registrarHistorial({
+      req,
+      accion: 'ELIMINAR',
+      tabla: 'tbl_asignatura',
+      registroId: id,
+      descripcion: `Se eliminó la asignatura ${codigoPrevio || `ID ${id}`}${nombrePrevio ? ` - ${nombrePrevio}` : ''}`,
+    });
+
     return res.json({ success: true, message: 'Asignatura eliminada correctamente.' });
   } catch (error: any) {
     if (error?.name === 'SequelizeForeignKeyConstraintError') {

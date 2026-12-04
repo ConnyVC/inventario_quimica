@@ -88,7 +88,6 @@ export const router = createBrowserRouter([
           },
           {
             path: "reactivos/:id/eliminar",
-            loader: withAdminLoader(reactivoEliminarAction as any),
             action: withAdminAction(reactivoEliminarAction),
           },
           {
